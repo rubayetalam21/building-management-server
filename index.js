@@ -2,7 +2,7 @@ require('dotenv').config();
 const express = require('express')
 const cors = require('cors')
 const app = express()
-const port = process.env.PORT || 3000;
+const port = process.env.PORT || 5000;
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 
 
@@ -27,11 +27,62 @@ const client = new MongoClient(uri, {
 async function run() {
     try {
         // Connect the client to the server	(optional starting in v4.7)
-        //await client.connect();
+        await client.connect();
 
 
         const apartmentCollection = client.db('buildingManagement').collection('apartments');
+        const agreementCollection = client.db('buildingManagement').collection('agreements');
 
+
+
+
+        app.get("/apartments", async (req, res) => {
+            const page = parseInt(req.query.page) || 1;
+            const limit = parseInt(req.query.limit) || 6;
+            const skip = (page - 1) * limit;
+
+            const total = await apartmentCollection.estimatedDocumentCount();
+            const result = await apartmentCollection.find()
+                .skip(skip)
+                .limit(limit)
+                .toArray();
+
+            res.send({
+                apartments: result,
+                totalPages: Math.ceil(total / limit),
+                currentPage: page,
+            });
+        });
+
+
+        // === POST agreement ===
+        app.post("/agreements", async (req, res) => {
+            const { userEmail, userName, floor, block, apartmentNo, rent } = req.body;
+
+            if (!userEmail || !userName || !floor || !block || !apartmentNo || !rent) {
+                return res.status(400).send({ message: "Missing required fields." });
+            }
+
+            // Prevent duplicate agreement
+            const existing = await agreementCollection.findOne({ userEmail });
+            if (existing) {
+                return res.status(400).send({ message: "User already applied for an apartment." });
+            }
+
+            const newAgreement = {
+                userEmail,
+                userName,
+                floor,
+                block,
+                apartmentNo,
+                rent,
+                status: "pending",
+                createdAt: new Date()
+            };
+
+            const result = await agreementCollection.insertOne(newAgreement);
+            res.send(result);
+        });
 
         // Send a ping to confirm a successful connection
         await client.db("admin").command({ ping: 1 });
