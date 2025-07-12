@@ -119,6 +119,12 @@ async function run() {
 
 
 
+        // Get all users
+        app.get('/users', async (req, res) => {
+            const result = await usersCollection.find().toArray();
+            res.send(result);
+        });
+        
         app.post('/users', async (req, res) => {
             const user = req.body;
 
@@ -138,6 +144,24 @@ async function run() {
             const result = await usersCollection.insertOne(user);
             res.send({ success: true, insertedId: result.insertedId });
         });
+
+
+        app.patch('/users/:id/role', async (req, res) => {
+            const { id } = req.params;
+            const { role } = req.body;
+
+            if (!['user', 'member', 'admin'].includes(role)) {
+                return res.status(400).send({ success: false, message: 'Invalid role' });
+            }
+
+            const result = await usersCollection.updateOne(
+                { _id: new ObjectId(id) },
+                { $set: { role } }
+            );
+
+            res.send(result);
+        });
+
 
 
 
