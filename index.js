@@ -4,7 +4,7 @@ const cors = require('cors')
 const app = express()
 const port = process.env.PORT || 5000;
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
-
+const serviceAccount = require("./config/firebase-service-account.json");
 
 
 app.use(cors());
@@ -23,6 +23,26 @@ const client = new MongoClient(uri, {
     }
 });
 
+
+const admin = require("firebase-admin");
+admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount)
+});
+
+
+const verifyToken = async (req, res, next) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader) return res.status(401).send({ error: 'Unauthorized' });
+
+    const token = authHeader.split(' ')[1];
+    try {
+        const decoded = await admin.auth().verifyIdToken(token);
+        req.user = decoded;
+        next();
+    } catch (err) {
+        return res.status(403).send({ error: 'Forbidden' });
+    }
+};
 
 async function run() {
     try {
@@ -229,7 +249,7 @@ async function run() {
 
 
         // Get all users
-        app.get('/users', async (req, res) => {
+        app.get('/users', verifyToken, async (req, res) => {
             const result = await usersCollection.find().toArray();
             res.send(result);
         });
