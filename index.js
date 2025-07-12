@@ -32,6 +32,8 @@ async function run() {
 
         const apartmentCollection = client.db('buildingManagement').collection('apartments');
         const agreementCollection = client.db('buildingManagement').collection('agreements');
+        const usersCollection = client.db('buildingManagement').collection('users');
+
 
 
 
@@ -83,6 +85,61 @@ async function run() {
             const result = await agreementCollection.insertOne(newAgreement);
             res.send(result);
         });
+
+
+        app.get('/agreements', async (req, res) => {
+            try {
+                const agreements = await agreementCollection.find().toArray();
+                res.status(200).send({
+                    success: true,
+                    agreements,
+                });
+            } catch (error) {
+                console.error('Failed to fetch agreements:', error);
+                res.status(500).send({
+                    success: false,
+                    message: 'Internal server error while fetching agreements',
+                });
+            }
+        });
+
+
+        // PATCH: update agreement status
+        app.patch("/agreements/:id", async (req, res) => {
+            const { id } = req.params;
+            const { status } = req.body;
+
+            const result = await agreementCollection.updateOne(
+                { _id: new ObjectId(id) },
+                { $set: { status } }
+            );
+
+            res.send(result);
+        });
+
+
+
+        app.post('/users', async (req, res) => {
+            const user = req.body;
+
+            if (!user.email || !user.name) {
+                return res.status(400).send({ success: false, message: 'Missing fields' });
+            }
+
+            const existing = await usersCollection.findOne({ email: user.email });
+
+            if (existing) {
+                return res.send({ success: false, message: 'User already exists' });
+            }
+
+            user.role = 'user'; // 👈 default role
+            user.createdAt = new Date();
+
+            const result = await usersCollection.insertOne(user);
+            res.send({ success: true, insertedId: result.insertedId });
+        });
+
+
 
         // Send a ping to confirm a successful connection
         await client.db("admin").command({ ping: 1 });
