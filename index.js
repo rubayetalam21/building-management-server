@@ -33,8 +33,118 @@ async function run() {
         const apartmentCollection = client.db('buildingManagement').collection('apartments');
         const agreementCollection = client.db('buildingManagement').collection('agreements');
         const usersCollection = client.db('buildingManagement').collection('users');
+        const announcementCollection = client.db('buildingManagement').collection('announcements');
+        const couponCollection = client.db('buildingManagement').collection('coupons');
 
 
+        app.get('/users/:email', async (req, res) => {
+            const email = req.params.email;
+            const user = await userCollection.findOne({ email });
+            res.send(user || {});
+        });
+
+
+        app.get('/members/profile/:email', async (req, res) => {
+            const email = req.params.email;
+
+            try {
+                // Find the user document by email
+                const user = await client.db('buildingManagement').collection('users').findOne({ email });
+
+                if (!user) {
+                    return res.status(404).send({ message: 'User not found' });
+                }
+
+                if (user.role !== 'member') {
+                    return res.status(403).send({ message: 'User is not a member' });
+                }
+
+                // Find agreement info for the user
+                const agreement = await client.db('buildingManagement').collection('agreements').findOne({ userEmail: email, status: 'checked' });
+
+                // Compose response
+                const profile = {
+                    displayName: user.displayName || user.name || '',
+                    photoURL: user.photoURL || '',
+                    email: user.email,
+                    agreementAcceptDate: agreement ? agreement.updatedAt || agreement.createdAt : null,
+                    apartmentInfo: agreement
+                        ? {
+                            floor: agreement.floor || 'N/A',
+                            block: agreement.block || 'N/A',
+                            roomNo: agreement.apartmentNo || 'N/A',
+                        }
+                        : {},
+                };
+
+                res.send(profile);
+            } catch (error) {
+                console.error('Error fetching member profile:', error);
+                res.status(500).send({ message: 'Internal server error' });
+            }
+        });
+
+        // GET all coupons
+        app.get('/coupons', async (req, res) => {
+            const coupons = await couponCollection.find().toArray();
+            res.send(coupons);
+        });
+
+        // POST a new coupon
+        app.post('/coupons', async (req, res) => {
+            const { couponCode, discount, description } = req.body;
+            if (!couponCode || !discount || !description) {
+                return res.status(400).send({ message: 'Missing fields' });
+            }
+
+            const result = await couponCollection.insertOne({
+                couponCode,
+                discount,
+                description,
+                createdAt: new Date(),
+            });
+
+            res.send(result);
+        });
+
+
+
+        // POST: Create new announcement (admin only)
+        app.post('/announcements', async (req, res) => {
+            const { title, description, createdBy } = req.body;
+
+            if (!title || !description || !createdBy) {
+                return res.status(400).send({ message: 'Missing fields' });
+            }
+
+            const announcement = {
+                title,
+                description,
+                createdBy,
+                createdAt: new Date()
+            };
+
+            const result = await announcementCollection.insertOne(announcement);
+            res.send(result);
+        });
+
+        // GET: Get all announcements
+        app.get('/announcements', async (req, res) => {
+            const result = await announcementCollection.find().sort({ createdAt: -1 }).toArray();
+            res.send(result);
+        });
+
+        // GET user role by email
+        app.get('/users/role/:email', async (req, res) => {
+            const email = req.params.email;
+            const user = await usersCollection.findOne({ email });
+
+            if (!user) {
+                return res.status(404).send({ message: 'User not found' });
+            }
+
+            res.send({ role: user.role });
+        });
 
 
 
@@ -105,17 +215,16 @@ async function run() {
 
 
         // PATCH: update agreement status
-        app.patch("/agreements/:id", async (req, res) => {
+        app.patch('/agreements/:id', async (req, res) => {
             const { id } = req.params;
             const { status } = req.body;
-
             const result = await agreementCollection.updateOne(
                 { _id: new ObjectId(id) },
                 { $set: { status } }
             );
-
             res.send(result);
         });
+
 
 
 
@@ -124,7 +233,22 @@ async function run() {
             const result = await usersCollection.find().toArray();
             res.send(result);
         });
-        
+
+        app.patch('/users/role/:email', async (req, res) => {
+            const { email } = req.params;
+            const { role } = req.body;
+
+            const result = await usersCollection.updateOne(
+                { email },
+                { $set: { role } }
+            );
+
+            res.send(result);
+        });
+
+
+
+
         app.post('/users', async (req, res) => {
             const user = req.body;
 
