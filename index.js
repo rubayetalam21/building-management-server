@@ -246,6 +246,14 @@ async function run() {
         });
 
 
+        // GET /agreements/user/:email
+        app.get('/agreements/user/:email', verifyToken, async (req, res) => {
+            const email = req.params.email;
+            const agreement = await agreementCollection.findOne({ userEmail: email, status: 'checked' });
+            if (!agreement) return res.status(404).send({ message: 'No agreement found' });
+            res.send(agreement);
+        });
+
 
 
         // Get all users
