@@ -89,7 +89,7 @@ async function run() {
             res.send(result);
         });
 
-        
+
         app.get('/payments/:email', verifyToken, async (req, res) => {
             const { email } = req.params;
             const payments = await paymentCollection.find({ email }).sort({ createdAt: -1 }).toArray();
@@ -151,6 +151,39 @@ async function run() {
             const coupons = await couponCollection.find().toArray();
             res.send(coupons);
         });
+
+        // GET /coupons/:code
+        // app.get('/coupons/:code', async (req, res) => {
+        //     const { code } = req.params;
+        //     const coupon = await couponCollection.findOne({ code });
+
+        //     if (!coupon) {
+        //         return res.status(404).send({ error: 'Invalid coupon' });
+        //     }
+
+        //     res.send(coupon);
+        // });
+
+        app.get('/coupons/:code', async (req, res) => {
+            const { code } = req.params;
+
+            // Match the field name in the database ("couponCode")
+            const coupon = await couponCollection.findOne({
+                couponCode: { $regex: new RegExp(`^${code}$`, 'i') } // case-insensitive match
+            });
+
+            if (!coupon) {
+                return res.status(404).json({ message: 'Invalid or expired coupon' });
+            }
+
+            res.send({
+                code: coupon.couponCode,
+                discountPercentage: coupon.discount,
+                description: coupon.description,
+            });
+        });
+
+
 
         // POST a new coupon
         app.post('/coupons', async (req, res) => {
