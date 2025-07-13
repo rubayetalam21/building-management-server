@@ -392,6 +392,12 @@ async function run() {
             res.send(count.toString());
         });
 
+        app.get('/apartments/available/count', async (req, res) => {
+            const count = await apartmentCollection.countDocuments({ status: 'available' });
+            res.send(count.toString());
+        });
+
+
 
 
         // Send a ping to confirm a successful connection
