@@ -407,6 +407,11 @@ async function run() {
             res.send(count.toString());
         });
 
+        app.get('/users/members/count', async (req, res) => {
+            const count = await userCollection.countDocuments({ role: 'member' });
+            res.send(count.toString());
+        });
+
 
 
 
