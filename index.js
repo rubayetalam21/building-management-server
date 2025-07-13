@@ -44,6 +44,10 @@ const verifyToken = async (req, res, next) => {
     }
 };
 
+const Stripe = require('stripe');
+const stripe = Stripe(process.env.STRIPE_SECRET_KEY);
+
+
 async function run() {
     try {
         // Connect the client to the server	(optional starting in v4.7)
@@ -55,6 +59,43 @@ async function run() {
         const usersCollection = client.db('buildingManagement').collection('users');
         const announcementCollection = client.db('buildingManagement').collection('announcements');
         const couponCollection = client.db('buildingManagement').collection('coupons');
+        const paymentCollection = client.db('buildingManagement').collection('payments');
+
+
+
+        app.post('/create-payment-intent', async (req, res) => {
+            const { amount } = req.body;
+
+            try {
+                const paymentIntent = await stripe.paymentIntents.create({
+                    amount: amount * 100, // amount in cents
+                    currency: 'bdt',
+                    payment_method_types: ['card'],
+                });
+
+                res.send({ clientSecret: paymentIntent.client_secret });
+            } catch (error) {
+                res.status(500).send({ error: error.message });
+            }
+        });
+
+
+        app.post('/payments', async (req, res) => {
+            const payment = req.body;
+            const result = await paymentCollection.insertOne({
+                ...payment,
+                createdAt: new Date()
+            });
+            res.send(result);
+        });
+
+        app.get('/payments/:email', async (req, res) => {
+            const { email } = req.params;
+            const payments = await paymentCollection.find({ email }).sort({ createdAt: -1 }).toArray();
+            res.send(payments);
+        });
+
+
 
 
         app.get('/users/:email', async (req, res) => {
