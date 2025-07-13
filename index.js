@@ -89,7 +89,8 @@ async function run() {
             res.send(result);
         });
 
-        app.get('/payments/:email', async (req, res) => {
+        
+        app.get('/payments/:email', verifyToken, async (req, res) => {
             const { email } = req.params;
             const payments = await paymentCollection.find({ email }).sort({ createdAt: -1 }).toArray();
             res.send(payments);
@@ -100,7 +101,7 @@ async function run() {
 
         app.get('/users/:email', async (req, res) => {
             const email = req.params.email;
-            const user = await userCollection.findOne({ email });
+            const user = await usersCollection.findOne({ email });
             res.send(user || {});
         });
 
