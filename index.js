@@ -62,6 +62,7 @@ async function run() {
         const paymentCollection = client.db('buildingManagement').collection('payments');
 
 
+        //Payment Related all API
 
         app.post('/create-payment-intent', async (req, res) => {
             const { amount } = req.body;
@@ -99,12 +100,87 @@ async function run() {
 
 
 
+        //User Related API
+
         app.get('/users/:email', async (req, res) => {
             const email = req.params.email;
             const user = await usersCollection.findOne({ email });
             res.send(user || {});
         });
 
+        // GET user role by email
+        app.get('/users/role/:email', async (req, res) => {
+            const email = req.params.email;
+            const user = await usersCollection.findOne({ email });
+
+            if (!user) {
+                return res.status(404).send({ message: 'User not found' });
+            }
+
+            res.send({ role: user.role });
+        });
+
+        // Get all users
+        app.get('/users', verifyToken, async (req, res) => {
+            const result = await usersCollection.find().toArray();
+            res.send(result);
+        });
+
+        app.patch('/users/role/:email', async (req, res) => {
+            const { email } = req.params;
+            const { role } = req.body;
+
+            const result = await usersCollection.updateOne(
+                { email },
+                { $set: { role } }
+            );
+
+            res.send(result);
+        });
+
+
+
+
+        app.post('/users', async (req, res) => {
+            const user = req.body;
+
+            if (!user.email || !user.name) {
+                return res.status(400).send({ success: false, message: 'Missing fields' });
+            }
+
+            const existing = await usersCollection.findOne({ email: user.email });
+
+            if (existing) {
+                return res.send({ success: false, message: 'User already exists' });
+            }
+
+            user.role = 'user'; // 👈 default role
+            user.createdAt = new Date();
+
+            const result = await usersCollection.insertOne(user);
+            res.send({ success: true, insertedId: result.insertedId });
+        });
+
+
+        app.patch('/users/:id/role', async (req, res) => {
+            const { id } = req.params;
+            const { role } = req.body;
+
+            if (!['user', 'member', 'admin'].includes(role)) {
+                return res.status(400).send({ success: false, message: 'Invalid role' });
+            }
+
+            const result = await usersCollection.updateOne(
+                { _id: new ObjectId(id) },
+                { $set: { role } }
+            );
+
+            res.send(result);
+        });
+
+
+
+        //Member Related API
 
         app.get('/members/profile/:email', async (req, res) => {
             const email = req.params.email;
@@ -146,23 +222,14 @@ async function run() {
             }
         });
 
+
+        //Coupon Related all APIs
+
         // GET all coupons
         app.get('/coupons', async (req, res) => {
             const coupons = await couponCollection.find().toArray();
             res.send(coupons);
         });
-
-        // GET /coupons/:code
-        // app.get('/coupons/:code', async (req, res) => {
-        //     const { code } = req.params;
-        //     const coupon = await couponCollection.findOne({ code });
-
-        //     if (!coupon) {
-        //         return res.status(404).send({ error: 'Invalid coupon' });
-        //     }
-
-        //     res.send(coupon);
-        // });
 
         app.get('/coupons/:code', async (req, res) => {
             const { code } = req.params;
@@ -184,7 +251,6 @@ async function run() {
         });
 
 
-
         // POST a new coupon
         app.post('/coupons', async (req, res) => {
             const { couponCode, discount, description } = req.body;
@@ -202,7 +268,7 @@ async function run() {
             res.send(result);
         });
 
-
+        //Announcement related all APIs
 
         // POST: Create new announcement (admin only)
         app.post('/announcements', async (req, res) => {
@@ -229,19 +295,8 @@ async function run() {
             res.send(result);
         });
 
-        // GET user role by email
-        app.get('/users/role/:email', async (req, res) => {
-            const email = req.params.email;
-            const user = await usersCollection.findOne({ email });
 
-            if (!user) {
-                return res.status(404).send({ message: 'User not found' });
-            }
-
-            res.send({ role: user.role });
-        });
-
-
+        //Apartment related all APIs
 
         app.get("/apartments", async (req, res) => {
             const page = parseInt(req.query.page) || 1;
@@ -261,6 +316,8 @@ async function run() {
             });
         });
 
+
+        //Agreement related APIs
 
         // === POST agreement ===
         app.post("/agreements", async (req, res) => {
@@ -329,66 +386,11 @@ async function run() {
             res.send(agreement);
         });
 
-
-
-        // Get all users
-        app.get('/users', verifyToken, async (req, res) => {
-            const result = await usersCollection.find().toArray();
-            res.send(result);
+        //Admin Profile Related all APIs
+        app.get('/apartments/count', async (req, res) => {
+            const count = await apartmentCollection.countDocuments();
+            res.send(count.toString());
         });
-
-        app.patch('/users/role/:email', async (req, res) => {
-            const { email } = req.params;
-            const { role } = req.body;
-
-            const result = await usersCollection.updateOne(
-                { email },
-                { $set: { role } }
-            );
-
-            res.send(result);
-        });
-
-
-
-
-        app.post('/users', async (req, res) => {
-            const user = req.body;
-
-            if (!user.email || !user.name) {
-                return res.status(400).send({ success: false, message: 'Missing fields' });
-            }
-
-            const existing = await usersCollection.findOne({ email: user.email });
-
-            if (existing) {
-                return res.send({ success: false, message: 'User already exists' });
-            }
-
-            user.role = 'user'; // 👈 default role
-            user.createdAt = new Date();
-
-            const result = await usersCollection.insertOne(user);
-            res.send({ success: true, insertedId: result.insertedId });
-        });
-
-
-        app.patch('/users/:id/role', async (req, res) => {
-            const { id } = req.params;
-            const { role } = req.body;
-
-            if (!['user', 'member', 'admin'].includes(role)) {
-                return res.status(400).send({ success: false, message: 'Invalid role' });
-            }
-
-            const result = await usersCollection.updateOne(
-                { _id: new ObjectId(id) },
-                { $set: { role } }
-            );
-
-            res.send(result);
-        });
-
 
 
 
