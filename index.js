@@ -397,6 +397,12 @@ async function run() {
             res.send(count.toString());
         });
 
+        app.get('/apartments/unavailable/count', async (req, res) => {
+            const count = await apartmentCollection.countDocuments({ status: 'unavailable' });
+            res.send(count.toString());
+        });
+
+
 
 
 
