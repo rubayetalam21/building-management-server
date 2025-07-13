@@ -402,6 +402,11 @@ async function run() {
             res.send(count.toString());
         });
 
+        app.get('/users/count', async (req, res) => {
+            const count = await userCollection.countDocuments();
+            res.send(count.toString());
+        });
+
 
 
 
