@@ -100,7 +100,7 @@ async function run() {
 
 
 
-        //User Related API
+        //User Related all APIs
 
         app.get('/users/:email', async (req, res) => {
             const email = req.params.email;
@@ -226,7 +226,7 @@ async function run() {
         //Coupon Related all APIs
 
         // GET all coupons
-        app.get('/coupons', async (req, res) => {
+        app.get('/coupons', verifyToken, async (req, res) => {
             const coupons = await couponCollection.find().toArray();
             res.send(coupons);
         });
@@ -252,7 +252,7 @@ async function run() {
 
 
         // POST a new coupon
-        app.post('/coupons', async (req, res) => {
+        app.post('/coupons', verifyToken, async (req, res) => {
             const { couponCode, discount, description } = req.body;
             if (!couponCode || !discount || !description) {
                 return res.status(400).send({ message: 'Missing fields' });
@@ -268,10 +268,25 @@ async function run() {
             res.send(result);
         });
 
+
+        //Coupon availability status
+        app.put('/coupons/:id/availability', verifyToken, async (req, res) => {
+            const { id } = req.params;
+            const { available } = req.body;
+
+            const result = await couponCollection.updateOne(
+                { _id: new ObjectId(id) },
+                { $set: { available } }
+            );
+
+            res.send(result);
+        });
+
+
         //Announcement related all APIs
 
         // POST: Create new announcement (admin only)
-        app.post('/announcements', async (req, res) => {
+        app.post('/announcements', verifyToken, async (req, res) => {
             const { title, description, createdBy } = req.body;
 
             if (!title || !description || !createdBy) {
@@ -290,7 +305,7 @@ async function run() {
         });
 
         // GET: Get all announcements
-        app.get('/announcements', async (req, res) => {
+        app.get('/announcements', verifyToken, async (req, res) => {
             const result = await announcementCollection.find().sort({ createdAt: -1 }).toArray();
             res.send(result);
         });
@@ -320,7 +335,7 @@ async function run() {
         //Agreement related APIs
 
         // === POST agreement ===
-        app.post("/agreements", async (req, res) => {
+        app.post("/agreements", verifyToken, async (req, res) => {
             const { userEmail, userName, floor, block, apartmentNo, rent } = req.body;
 
             if (!userEmail || !userName || !floor || !block || !apartmentNo || !rent) {
@@ -349,7 +364,7 @@ async function run() {
         });
 
 
-        app.get('/agreements', async (req, res) => {
+        app.get('/agreements', verifyToken, async (req, res) => {
             try {
                 const agreements = await agreementCollection.find().toArray();
                 res.status(200).send({
@@ -389,27 +404,27 @@ async function run() {
         //Admin Profile Related all APIs
         app.get('/apartments/count', async (req, res) => {
             const count = await apartmentCollection.countDocuments();
-            res.send(count.toString());
+            res.send({ count });
         });
 
         app.get('/apartments/available/count', async (req, res) => {
             const count = await apartmentCollection.countDocuments({ status: 'available' });
-            res.send(count.toString());
+            res.send({ count });
         });
 
-        app.get('/apartments/unavailable/count', async (req, res) => {
-            const count = await apartmentCollection.countDocuments({ status: 'unavailable' });
-            res.send(count.toString());
+        app.get('/agreements/unavailable/count', async (req, res) => {
+            const count = await agreementCollection.countDocuments({ status: 'checked' });
+            res.send({ count });
         });
 
-        app.get('/users/count', async (req, res) => {
-            const count = await userCollection.countDocuments();
-            res.send(count.toString());
+        app.get('/users/users/count', async (req, res) => {
+            const count = await usersCollection.countDocuments({ role: 'user' });
+            res.send({ count });
         });
 
         app.get('/users/members/count', async (req, res) => {
-            const count = await userCollection.countDocuments({ role: 'member' });
-            res.send(count.toString());
+            const count = await usersCollection.countDocuments({ role: 'member' });
+            res.send({ count });
         });
 
 
@@ -417,7 +432,7 @@ async function run() {
 
 
         // Send a ping to confirm a successful connection
-        await client.db("admin").command({ ping: 1 });
+        // await client.db("admin").command({ ping: 1 });
         console.log("Pinged your deployment Building Management. You successfully connected to MongoDB!");
     } finally {
         // Ensures that the client will close when you finish/error
