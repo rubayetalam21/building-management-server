@@ -12,4 +12,3 @@ This is the backend server for the **Building Management** real estate platform.
 - Vercel (Deployment)
 
 ---
-
