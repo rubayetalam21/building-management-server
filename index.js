@@ -226,7 +226,7 @@ async function run() {
         //Coupon Related all APIs
 
         // GET all coupons
-        app.get('/coupons', verifyToken, async (req, res) => {
+        app.get('/coupons', async (req, res) => {
             const coupons = await couponCollection.find().toArray();
             res.send(coupons);
         });
@@ -318,18 +318,35 @@ async function run() {
             const limit = parseInt(req.query.limit) || 6;
             const skip = (page - 1) * limit;
 
-            const total = await apartmentCollection.estimatedDocumentCount();
-            const result = await apartmentCollection.find()
-                .skip(skip)
-                .limit(limit)
-                .toArray();
+            // Get filter values from query (use 0 and Infinity as defaults)
+            const minRent = parseInt(req.query.minRent) || 0;
+            const maxRent = parseInt(req.query.maxRent) || Infinity;
 
-            res.send({
-                apartments: result,
-                totalPages: Math.ceil(total / limit),
-                currentPage: page,
-            });
+            // Construct MongoDB query
+            const query = {
+                rent: { $gte: minRent, $lte: maxRent }
+            };
+
+            try {
+                // Get total count after filtering
+                const total = await apartmentCollection.countDocuments(query);
+
+                // Apply pagination on filtered results
+                const result = await apartmentCollection.find(query)
+                    .skip(skip)
+                    .limit(limit)
+                    .toArray();
+
+                res.send({
+                    apartments: result,
+                    totalPages: Math.ceil(total / limit),
+                    currentPage: page,
+                });
+            } catch (error) {
+                res.status(500).send({ error: "Failed to fetch apartments" });
+            }
         });
+
 
 
         //Agreement related APIs
