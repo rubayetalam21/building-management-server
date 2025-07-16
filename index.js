@@ -348,6 +348,35 @@ async function run() {
         });
 
 
+        //show available apartments
+        app.get('/available-apartments', async (req, res) => {
+            try {
+                const apartments = await apartmentCollection.find().toArray();
+                const agreements = await agreementCollection.find({
+                    status: { $in: ["pending", "checked"] }
+                }).toArray();
+
+                const unavailableSet = new Set(
+                    agreements.map(a => `${a.apartmentNo}-${a.block}-${a.floor}`)
+                );
+
+                const availableApartments = apartments.filter(apartment => {
+                    const key = `${apartment.apartmentNo}-${apartment.block}-${apartment.floor}`;
+                    return !unavailableSet.has(key);
+                });
+
+                res.send({
+                    count: availableApartments.length,
+                    apartments: availableApartments
+                });
+            } catch (error) {
+                res.status(500).send({ message: 'Failed to fetch available apartments', error });
+            }
+        });
+
+
+
+
 
         //Agreement related APIs
 
