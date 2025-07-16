@@ -448,29 +448,36 @@ async function run() {
         });
 
         //Admin Profile Related all APIs
-        app.get('/apartments/count', async (req, res) => {
-            const count = await apartmentCollection.countDocuments();
-            res.send({ count });
-        });
+        app.get('/admin/stats', async (req, res) => {
+            try {
+                const [
+                    totalApartments,
+                    agreementApartments,
+                    totalUsers,
+                    totalMembers
+                ] = await Promise.all([
+                    apartmentCollection.countDocuments(),
 
-        app.get('/apartments/available/count', async (req, res) => {
-            const count = await apartmentCollection.countDocuments({ status: 'available' });
-            res.send({ count });
-        });
+                    agreementCollection.countDocuments({ status: 'checked' }),
 
-        app.get('/agreements/unavailable/count', async (req, res) => {
-            const count = await agreementCollection.countDocuments({ status: 'checked' });
-            res.send({ count });
-        });
+                    usersCollection.countDocuments({ role: 'user' }),
 
-        app.get('/users/users/count', async (req, res) => {
-            const count = await usersCollection.countDocuments({ role: 'user' });
-            res.send({ count });
-        });
+                    usersCollection.countDocuments({ role: 'member' }),
+                ]);
 
-        app.get('/users/members/count', async (req, res) => {
-            const count = await usersCollection.countDocuments({ role: 'member' });
-            res.send({ count });
+                const availableApartments = totalApartments - agreementApartments;
+
+                res.send({
+                    totalApartments,
+                    availableApartments: availableApartments < 0 ? 0 : availableApartments,
+                    agreementApartments,
+                    totalUsers,
+                    totalMembers
+                });
+            } catch (error) {
+                console.error('Error fetching stats:', error);
+                res.status(500).send({ message: 'Internal Server Error' });
+            }
         });
 
 
